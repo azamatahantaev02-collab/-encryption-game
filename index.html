@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Шифровальная игра с музыкой</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #121212;
+      color: #eee;
+      margin: 0; padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 700px;
+      width: 90%;
+      margin-top: 40px;
+      background: #222;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 0 15px #03dac6;
+      display: flex;
+      flex-direction: column;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 10px;
+      color: #03dac6;
+    }
+    #level-indicator {
+      text-align: center;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+    #progress-container {
+      width: 100%;
+      height: 12px;
+      background: #444;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 15px;
+    }
+    #progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #03dac6;
+      transition: width 0.5s ease;
+    }
+    #cipher-text {
+      background: #333;
+      padding: 15px;
+      border-radius: 8px;
+      font-size: 18px;
+      line-height: 1.4;
+      height: 120px;
+      overflow-y: auto;
+      user-select: text;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+    }
+    #cipher-type {
+      color: #76ff03;
+      font-style: italic;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 10px;
+      font-size: 16px;
+      border-radius: 6px;
+      border: none;
+      margin-bottom: 10px;
+      box-sizing: border-box;
+    }
+    button {
+      background: #03dac6;
+      border: none;
+      color: #121212;
+      padding: 10px 20px;
+      font-size: 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+      margin-bottom: 10px;
+      align-self: center;
+      min-width: 120px;
+    }
+    button:hover:not(:disabled) {
+      background: #00b3a3;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    #result-message {
+      min-height: 24px;
+      font-weight: bold;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    #explanation {
+      background: #333;
+      padding: 15px;
+      border-radius: 8px;
+      font-size: 15px;
+      line-height: 1.3;
+      margin-top: 15px;
+      display: none;
+      color: #a0f0e0;
+    }
+    #alphabet {
+      margin-top: 20px;
+      background: #1e1e1e;
+      padding: 15px;
+      border-radius: 8px;
+      font-size: 20px;
+      color: #03dac6;
+      user-select: text;
+      text-align: center;
+      letter-spacing: 0.15em;
+      font-weight: 600;
+      box-shadow: inset 0 0 10px #03dac6;
+    }
+     #warning {
+      margin-top: 10px;
+      background: #292929;
+      padding: 12px 15px;
+      border-radius: 6px;
+      font-size: 14px;
+      color: #ffcc00;
+      text-align: center;
+      font-weight: 600;
+      box-shadow: 0 0 8px #ffcc00;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Расшифруй сообщение</h1>
+    <div id="level-indicator">Уровень 1 из 8</div>
+    <div id="progress-container"><div id="progress-bar"></div></div>
+    <div id="cipher-text" aria-label="Зашифрованный текст"></div>
+    <div id="cipher-type" aria-label="Тип шифра">Шифр: —</div>
+    <input type="text" id="user-input" placeholder="Введите расшифрованный текст здесь" autocomplete="off" aria-label="Поле для ввода ответа" />
+    <button id="check-btn" type="button" aria-label="Проверить ответ">Проверить</button>
+    <div id="result-message" aria-live="polite"></div>
+    <div id="explanation" aria-live="polite"></div>
+
+    <!-- Алфавит для помощи игроку -->
+    <div id="alphabet" aria-label="Русский алфавит">
+      а б в г д е ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ы ь э ю я
+    </div>
+    <div id="warning" aria-label="Важное предупреждение">
+      Осторожно! Нужно соблюдать пробелы так же, как в зашифрованном сообщении.
+    </div>
+
+  </div>
+
+  <audio id="bg-music" loop hidden>
+    <source src="videoplayback.mp3" type="audio/mpeg" />
+    Ваш браузер не поддерживает аудио.
+  </audio>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    function atbashCipher(text) {
+      const alphabet = 'абвгдежзийклмнопрстуфхцчшщъыьэюя';
+      const reversed = alphabet.split('').reverse().join('');
+      return text.toLowerCase().split('').map(ch => {
+        const idx = alphabet.indexOf(ch);
+        return idx === -1 ? ch : reversed[idx];
+      }).join('');
+    }
+
+    function caesarCipher(text, shift) {
+      const alphabet = 'абвгдежзийклмнопрстуфхцчшщъыьэюя';
+      shift = shift % alphabet.length;
+      return text.toLowerCase().split('').map(ch => {
+        const idx = alphabet.indexOf(ch);
+        if (idx === -1) return ch;
+        let newIdx = (idx + shift + alphabet.length) % alphabet.length;
+        return alphabet[newIdx];
+      }).join('');
+    }
+
+    function normalize(text) {
+      return text.toLowerCase().replace(/ё/g, 'е').replace(/[^а-я0-9]/g, '');
+    }
+
+    const levels = [
+      {
+        solution: 'прием слушай внимательно заложил устройство на объекте альфа время запуска 48 минут',
+        encrypt: atbashCipher,
+        cipherName: 'Атбаш',
+        explanation: 'Атбаш — буквы меняются на зеркальные в алфавите.'
+      },
+      {
+        solution: 'таймер активирован сбросить его невозможно план идет по расписанию',
+        encrypt: (text) => caesarCipher(text, 3),
+        cipherName: 'Цезарь (сдвиг 3)',
+        explanation: 'Цезарь — сдвигает каждую букву на 3 позиции вперёд.'
+      },
+      {
+        solution: 'обход безопасности прошел без сбоев камеры отключены охрана сбита',
+        encrypt: (text) => atbashCipher(caesarCipher(text, 2)),
+        cipherName: 'Атбаш + Цезарь',
+        explanation: 'Комбинированный шифр Атбаш после Цезаря.'
+      },
+      {
+        solution: 'передвижение нашего человека на месте подтверждено передай ему инструкции',
+        encrypt: (text) => caesarCipher(text, -4),
+        cipherName: 'Цезарь (сдвиг -4)',
+        explanation: 'Сдвиг влево на 4 символа.'
+      },
+      {
+        solution: 'никаких лишних движений если что включай код черный ворон и уходи',
+        encrypt: (text) => atbashCipher(text),
+        cipherName: 'Атбаш',
+        explanation: 'Атбаш — простой зеркальный шифр.'
+      },
+      {
+        solution: 'полиция и спецслужбы уже на чеку но мы на шаг впереди',
+        encrypt: (text) => caesarCipher(atbashCipher(text), 1),
+        cipherName: 'Атбаш + Цезарь (сдвиг 1)',
+        explanation: 'Комбинация Атбаша и Цезаря.'
+      },
+      {
+        solution: 'в случае задержания не разглашать детали операции все под контролем',
+        encrypt: (text) => atbashCipher(text),
+        cipherName: 'Атбаш',
+        explanation: 'Атбаш.'
+      },
+      {
+        solution: 'сообщение получил жди сигнала время пришло игра только начинается',
+        encrypt: (text) => caesarCipher(text, 5),
+        cipherName: 'Цезарь (сдвиг 5)',
+        explanation: 'Сдвиг вперёд на 5 символов.'
+      }
+    ];
+
+    const maxErrors = 3;
+    let errors = 0;
+    let currentLevel = 0;
+    let musicStarted = false;
+
+    const music = document.getElementById('bg-music');
+    const cipherTextEl = document.getElementById('cipher-text');
+    const cipherTypeEl = document.getElementById('cipher-type');
+    const userInputEl = document.getElementById('user-input');
+    const checkBtn = document.getElementById('check-btn');
+    const resultMsg = document.getElementById('result-message');
+    const explanationEl = document.getElementById('explanation');
+    const levelIndicator = document.getElementById('level-indicator');
+    const progressBar = document.getElementById('progress-bar');
+
+    function showLevel() {
+      if (currentLevel >= levels.length) {
+        cipherTextEl.textContent = '🎉 Ты помог найти местоположение бомбы. Спасено множество жизней!';
+        cipherTypeEl.textContent = '';
+        userInputEl.style.display = 'none';
+        checkBtn.style.display = 'none';
+        resultMsg.textContent = '';
+        levelIndicator.textContent = 'Все уровни пройдены';
+        progressBar.style.width = '100%';
+        explanationEl.style.display = 'none';
+        return;
+      }
+
+      const lv = levels[currentLevel];
+      cipherTextEl.textContent = lv.encrypt(lv.solution);
+      cipherTypeEl.textContent = `Шифр: ${lv.cipherName}`;
+      userInputEl.value = '';
+      userInputEl.disabled = false;
+      userInputEl.style.display = 'block';
+      checkBtn.disabled = false;
+      checkBtn.style.display = 'inline-block';
+      resultMsg.textContent = '';
+      explanationEl.style.display = 'none';
+      levelIndicator.textContent = `Уровень ${currentLevel + 1} из ${levels.length}`;
+      progressBar.style.width = `${((currentLevel) / levels.length) * 100}%`;
+    }
+
+    checkBtn.addEventListener('click', () => {
+      // Запуск музыки при первом клике
+      if (!musicStarted) {
+        music.play().catch(err => console.log('Не удалось воспроизвести музыку:', err));
+        musicStarted = true;
+      }
+
+      const userAnswer = normalize(userInputEl.value);
+      const correctAnswer = normalize(levels[currentLevel].solution);
+
+      if (userAnswer === correctAnswer) {
+        resultMsg.style.color = '#76ff03';
+        resultMsg.textContent = 'Правильно! Переход к следующему уровню.';
+      } else {
+        errors++;
+        resultMsg.style.color = '#ff5252';
+        resultMsg.textContent = `Неверно! Право на ошибку осталось: ${maxErrors - errors}`;
+      }
+
+      explanationEl.textContent = levels[currentLevel].explanation;
+      explanationEl.style.display = 'block';
+
+      currentLevel++;
+
+      if (errors >= maxErrors) {
+        cipherTextEl.textContent = 'Ты не справился с задачей, из-за тебя умерло 150 человек!';
+        cipherTypeEl.textContent = '';
+        userInputEl.style.display = 'none';
+        checkBtn.style.display = 'none';
+        resultMsg.textContent = '';
+        explanationEl.style.display = 'none';
+        levelIndicator.textContent = 'Игра окончена';
+        progressBar.style.width = '0%';
+        return;
+      }
+
+      setTimeout(() => {
+        showLevel();
+      }, 2500);
+    });
+
+    showLevel();
+  });
+</script>
+</body>
+</html>
